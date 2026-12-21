@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>devcheck hesabatı</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1c2330; --muted: #5d6778; --line: #e3e7ee;
+  --pass: #1f8a4c; --pass-bg: #e6f4ec; --warn: #b26a00; --warn-bg: #fdf1dc;
+  --fail: #c62828; --fail-bg: #fde8e8; --info: #3d5a80; --info-bg: #e8eef6;
+  --cur: #2f6fde; --base: #9aa5b5;
+  --c-startup: #2f6fde; --c-class: #e08a00; --c-lock: #d32f2f; --c-ui: #2e9e5b;
+  --c-app: #8e44ad; --c-io: #00838f; --c-other: #8d99ab;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12161d; --card: #1b212b; --ink: #e6eaf0; --muted: #9aa5b5; --line: #2b3340;
+    --pass-bg: #163524; --warn-bg: #3b2b10; --fail-bg: #3d1a1a; --info-bg: #1c2a3d; --base: #5d6778; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg); color: var(--ink); }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 32px 0 12px; }
+h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase;
+  letter-spacing: .04em; }
+.sub { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.banner { display: flex; gap: 16px; align-items: center; padding: 14px 18px; border-radius: 10px; margin: 16px 0; }
+.banner.pass { background: var(--pass-bg); } .banner.warn { background: var(--warn-bg); }
+.banner.fail { background: var(--fail-bg); }
+.banner b { font-size: 16px; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill.pass { background: var(--pass-bg); color: var(--pass); } .pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.fail { background: var(--fail-bg); color: var(--fail); } .pill.info { background: var(--info-bg); color: var(--info); }
+.chip { font-size: 12px; font-weight: 600; }
+.chip.worse { color: var(--fail); } .chip.better { color: var(--pass); } .chip.same { color: var(--muted); }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 24px; }
+.meta div span { color: var(--muted); display: block; font-size: 12px; }
+.notes { margin: 12px 0 0; padding-left: 18px; color: var(--warn); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.metric { position: relative; }
+.metric .label { color: var(--muted); font-size: 13px; min-height: 36px; }
+.metric .value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.metric .value small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.metric .range { font-size: 12px; color: var(--muted); }
+.metric .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.metric.status-fail { border-left: 4px solid var(--fail); } .metric.status-warn { border-left: 4px solid var(--warn); }
+.metric.status-pass { border-left: 4px solid var(--pass); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+svg text { fill: var(--muted); font-size: 11px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+details summary { cursor: pointer; }
+pre { white-space: pre-wrap; font-size: 11px; background: var(--bg); padding: 8px; border-radius: 6px; margin: 6px 0 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin: 8px 0; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.timeline-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.timeline-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+button.active { background: var(--cur); color: #fff; border-color: var(--cur); }
+#tip { position: fixed; pointer-events: none; background: #1c2330; color: #fff; padding: 6px 8px; border-radius: 6px;
+  font-size: 12px; max-width: 480px; display: none; z-index: 10; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.shot-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shot-pair.single { grid-template-columns: 1fr; max-width: 220px; }
+.shot-pair img { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+.bar { height: 10px; border-radius: 3px; background: var(--cur); }
+.empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="tip"></div>
+<script>
+const DATA = /*__DEVCHECK_DATA__*/null;
+const $ = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const run = DATA.run, base = DATA.baseline;
+const STATUS_TEXT = {pass: 'limit daxilində', warn: 'diqqət', fail: 'limit aşılıb', info: 'məlumat'};
+
+function fmt(value, unit) {
+  if (value === null || value === undefined) return '–';
+  if (unit === 'MB') return (value / 1024).toFixed(1);
+  if (unit === '%') return Number(value).toFixed(1);
+  return Math.abs(value) >= 100 ? Math.round(value).toString() : (Math.round(value * 10) / 10).toString();
+}
+function deltaChip(m) {
+  if (m.delta === undefined) return '';
+  const cls = m.regression ? 'worse' : m.improvement ? 'better' : 'same';
+  const sign = m.delta > 0 ? '+' : '';
+  const pct = m.deltaPct === null || m.deltaPct === undefined ? '' : ` (${sign}${m.deltaPct.toFixed(0)}%)`;
+  return `<span class="chip ${cls}" title="baseline median: ${fmt(m.baseline.median, m.unit)}">${sign}${fmt(m.delta, m.unit)}${m.unit === '%' ? ' pp' : ''}${pct}</span>`;
+}
+function dots(m) {
+  const all = m.values.concat(m.baseline ? m.baseline.values : []);
+  const lo = Math.min(...all), hi = Math.max(...all), w = 200, h = 22;
+  const x = (v) => hi === lo ? w / 2 : 6 + (v - lo) / (hi - lo) * (w - 12);
+  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+  s += `<line x1="0" x2="${w}" y1="${h/2}" y2="${h/2}" stroke="var(--line)"/>`;
+  if (m.baseline) m.baseline.values.forEach(v => s += `<circle cx="${x(v)}" cy="${h/2}" r="4" fill="none" stroke="var(--base)" stroke-width="1.5"><title>baseline ${fmt(v, m.unit)}</title></circle>`);
+  m.values.forEach(v => s += `<circle cx="${x(v)}" cy="${h/2}" r="3.5" fill="var(--cur)" fill-opacity=".8"><title>${fmt(v, m.unit)}</title></circle>`);
+  return s + '</svg>';
+}
+
+function header() {
+  const d = run.device, a = run.app, sc = run.scenario;
+  const notes = [];
+  if (a.debuggable) notes.push('Build <b>debuggable</b>-dir: ART kodu yavaş icra edir, rəqəmlər real istifadəçidən pis olacaq. Müqayisə üçün eyni build tipindən istifadə edin, son yoxlama üçün minify olunmuş build götürün.');
+  if (d.emulator) notes.push('Ölçmə emulatorda aparılıb: mütləq rəqəmlərə yox, əvvəl/sonra fərqinə baxın.');
+  if (a.compilerFilter && /run-from-apk|verify|extract|quicken/.test(a.compilerFilter)) notes.push(`Kod əvvəlcədən kompilyasiya olunmayıb (<code>${esc(a.compilerFilter)}</code>): yeni quraşdırılmış app kimi işləyir, sinif yükləmə çox vaxt aparır.`);
+  if (base && (base.app.versionName !== a.versionName || base.device.model !== d.model)) notes.push(`Baseline başqa build/cihazdadır (baseline: ${esc(base.app.versionName)} · ${esc(base.device.model)}).`);
+  if (!run.tracedRun || !(run.tracedRun.trace || {}).available) notes.push('Perfetto trace yoxdur: main thread bölməsi boş qalacaq' + (run.tracedRun && (run.tracedRun.traceError || (run.tracedRun.trace||{}).reason) ? ` (${esc(run.tracedRun.traceError || run.tracedRun.trace.reason)})` : '') + '.');
+  const v = DATA.verdict;
+  const failed = DATA.metrics.filter(m => m.status === 'fail').length;
+  const warned = DATA.metrics.filter(m => m.status === 'warn').length;
+  const regressed = DATA.metrics.filter(m => m.regression).length;
+  const verdictText = {pass: 'Hər şey limit daxilindədir', warn: 'Diqqət tələb edən göstəricilər var', fail: 'Limitləri aşan göstəricilər var'}[v];
+  return `
+    <h1>${esc(sc.name)}</h1>
+    <div class="sub">${esc(sc.description || '')}</div>
+    <div class="banner ${v}">
+      <span class="pill ${v}">${v.toUpperCase()}</span>
+      <b>${verdictText}</b>
+      <span class="sub">${failed} limit aşımı · ${warned} xəbərdarlıq${base ? ` · baseline-a görə ${regressed} pisləşmə` : ''}</span>
+    </div>
+    <div class="card meta">
+      <div><span>Run</span><b>${esc(run.label)}</b> · ${esc(run.createdAt)}</div>
+      ${base ? `<div><span>Baseline</span><b>${esc(base.label)}</b> · ${esc(base.createdAt)}</div>` : ''}
+      <div><span>App</span>${esc(a.package)} · ${esc(a.versionName)} (${esc(a.versionCode)})</div>
+      <div><span>Cihaz</span>${esc(d.manufacturer)} ${esc(d.model)} · Android ${esc(d.release)} (API ${esc(d.sdk)})</div>
+      <div><span>Rejim</span>${esc(sc.mode || 'cold')} · ${run.iterations.length} ölçmə${sc.warmup === 0 ? '' : ` + ${sc.warmup ?? 1} isinmə`}</div>
+      <div><span>Kod vəziyyəti</span><code>${esc(a.compilerFilter || '?')}</code></div>
+    </div>
+    ${notes.length ? `<ul class="notes">${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}`;
+}
+
+function metricsSection() {
+  let html = '';
+  for (const [title, prefixes] of DATA.groups) {
+    const items = DATA.metrics.filter(m => prefixes.some(p => m.key.startsWith(p)));
+    if (!items.length) continue;
+    html += `<h2>${esc(title)}</h2>`;
+    if (prefixes[0] === 'trace.') html += `<div class="sub" style="margin:-6px 0 10px">Ayrıca bir trace-li run-dan götürülür (trace yükü əlavə edir, ölçmə run-larına daxil deyil).</div>`;
+    html += '<div class="metrics">' + items.map(m => `
+      <div class="card metric status-${m.status}">
+        <div class="label">${esc(m.label)}</div>
+        <div class="value">${fmt(m.median, m.unit)} <small>${esc(m.unit)}</small></div>
+        <div class="range">${m.values.length > 1 ? `median · aralıq ${fmt(m.min, m.unit)}–${fmt(m.max, m.unit)}` : 'tək ölçmə'}${m.budget ? ` · limit ${fmt(m.budget[0], m.unit)}/${fmt(m.budget[1], m.unit)}` : ''}</div>
+        ${m.values.length > 1 || m.baseline ? dots(m) : ''}
+        <div class="foot"><span class="pill ${m.status}">${STATUS_TEXT[m.status]}</span>${deltaChip(m)}</div>
+      </div>`).join('') + '</div>';
+  }
+  return html;
+}
+
+function histogram() {
+  const merge = (r) => {
+    const acc = {};
+    (r ? r.iterations : []).forEach(it => ((it.frames || {}).histogram || []).forEach(([ms, c]) => acc[ms] = (acc[ms] || 0) + c));
+    const total = Object.values(acc).reduce((a, b) => a + b, 0) || 1;
+    return {acc, total};
+  };
+  const cur = merge(run), bs = merge(base);
+  const buckets = [...new Set(Object.keys(cur.acc).concat(Object.keys(bs.acc)).map(Number))].sort((a, b) => a - b)
+    .filter(ms => (cur.acc[ms] || bs.acc[ms]));
+  if (!buckets.length) return '<div class="empty">Kadr məlumatı yoxdur.</div>';
+  const w = 560, h = 180, pad = 28, bw = (w - pad) / buckets.length;
+  const share = (d, ms) => (d.acc[ms] || 0) / d.total;
+  const maxShare = Math.max(...buckets.map(ms => Math.max(share(cur, ms), base ? share(bs, ms) : 0)));
+  const y = (v) => h - 20 - v / maxShare * (h - 34);
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="100%">`;
+  buckets.forEach((ms, i) => {
+    const x = pad + i * bw;
+    const color = ms >= 700 ? 'var(--fail)' : ms > 16 ? 'var(--warn)' : 'var(--pass)';
+    s += `<rect x="${x + 1}" y="${y(share(cur, ms))}" width="${Math.max(bw - 2, 1)}" height="${h - 20 - y(share(cur, ms))}" fill="${color}" fill-opacity=".75"><title>${ms} ms: ${cur.acc[ms] || 0} kadr (${(share(cur, ms) * 100).toFixed(1)}%)${base ? ` · baseline ${(share(bs, ms) * 100).toFixed(1)}%` : ''}</title></rect>`;
+    if (base) s += `<line x1="${x + 1}" x2="${x + bw - 1}" y1="${y(share(bs, ms))}" y2="${y(share(bs, ms))}" stroke="var(--ink)" stroke-width="2" stroke-opacity=".55"/>`;
+    if (i % Math.ceil(buckets.length / 10) === 0) s += `<text x="${x}" y="${h - 4}">${ms}</text>`;
+  });
+  return s + `<text x="${w - 4}" y="10" text-anchor="end">kadr vaxtı, ms →</text></svg>
+    <div class="legend"><span><i style="background:var(--pass)"></i>≤16 ms</span><span><i style="background:var(--warn)"></i>gecikən</span><span><i style="background:var(--fail)"></i>donmuş ≥700 ms</span>${base ? '<span><i style="background:var(--ink);opacity:.55;height:2px"></i>baseline</span>' : ''}</div>`;
+}
+
+function launches() {
+  const rows = [];
+  const collect = (r, who) => (r ? r.iterations : []).forEach(it => (it.launches || []).forEach(l => rows.push({who, it: it.index, ...l})));
+  collect(run, 'run'); collect(base, 'baseline');
+  if (!rows.length) return '<div class="empty">Bu ssenaridə launch/deeplink addımı yoxdur.</div>';
+  const labels = [...new Set(rows.map(r => r.label))];
+  return '<table><tr><th>Addım</th><th class="num">Run median</th>' + (base ? '<th class="num">Baseline median</th>' : '') + '<th>Vəziyyət</th><th>Bütün ölçmələr (ms)</th></tr>' +
+    labels.map(label => {
+      const med = (who) => { const v = rows.filter(r => r.label === label && r.who === who && r.totalTime !== undefined).map(r => r.totalTime).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
+      const states = [...new Set(rows.filter(r => r.label === label && r.who === 'run').map(r => r.launchState).filter(Boolean))].join(', ');
+      return `<tr><td class="mono">${esc(label)}</td><td class="num">${fmt(med('run'))}</td>${base ? `<td class="num">${fmt(med('baseline'))}</td>` : ''}<td>${esc(states)}</td><td class="mono">${rows.filter(r => r.label === label && r.who === 'run').map(r => r.totalTime ?? '–').join(' · ')}</td></tr>`;
+    }).join('') + '</table>';
+}
+
+// ------------------------------------------------------------------ timeline
+const CATS = [
+  ['lock', /contention|Lock /i, 'var(--c-lock)', 'lock gözləmə'],
+  ['class', /VerifyClass|dex file|OpenDex|Class init|Load class|ClassLoader|JIT|jit/i, 'var(--c-class)', 'sinif/dex yükləmə'],
+  ['startup', /^(bindApplication|activityStart|activityResume|activityRestart|performCreate|performResume|clientTransaction|launching|LoadedApk|makeApplication|Application)/, 'var(--c-startup)', 'açılış / lifecycle'],
+  ['ui', /Choreographer|traversal|measure|layout|draw|inflate|RV |Recomposer|Compose|animation|input/i, 'var(--c-ui)', 'UI: inflate/layout/draw/compose'],
+  ['io', /binder|IO|SQLite|Disk|database|SharedPreferences|Read|write/i, 'var(--c-io)', 'binder / IO'],
+  ['app', /Initializer|StartupManager|Dagger|Hilt|iba\.|Component/i, 'var(--c-app)', 'app bölmələri (initializer, DI)'],
+];
+const catOf = (n) => (CATS.find(c => c[1].test(n)) || [null, null, 'var(--c-other)'])[2];
+
+function timelineBlock(r, id) {
+  const tr = r && r.tracedRun && r.tracedRun.trace;
+  if (!tr || !tr.available) return `<div class="empty">Trace yoxdur${r && r.tracedRun && r.tracedRun.traceError ? ': ' + esc(r.tracedRun.traceError) : ''}.</div>`;
+  return `<div class="timeline-wrap" id="${id}"></div>
+    <div class="sub" style="margin-top:6px">Trace faylı: <code>${esc(r.tracedRun.traceFile || '')}</code> — tam analiz üçün <a href="https://ui.perfetto.dev" target="_blank" rel="noopener">ui.perfetto.dev</a>-də açın.</div>`;
+}
+
+function drawTimeline(r, id, zoom) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const tr = r.tracedRun.trace;
+  const lanes = tr.timelineThreads;
+  const laneDepth = {};
+  tr.timeline.forEach(s => laneDepth[s.t] = Math.max(laneDepth[s.t] || 0, s.z));
+  const rowH = 16, labelW = 140, pxPerMs = zoom, width = Math.max(800, labelW + tr.spanMs * pxPerMs + 20);
+  let y = 22, laneY = {};
+  lanes.forEach(l => { laneY[l.tid] = y; y += ((laneDepth[l.tid] ?? 0) + 1) * rowH + 14; });
+  let s = `<svg width="${width}" height="${y}" style="display:block">`;
+  const step = [10, 50, 100, 250, 500, 1000, 2000].find(st => st * pxPerMs >= 70) || 5000;
+  for (let t = 0; t <= tr.spanMs; t += step) {
+    const x = labelW + t * pxPerMs;
+    s += `<line x1="${x}" x2="${x}" y1="14" y2="${y}" stroke="var(--line)"/><text x="${x + 2}" y="11">${t >= 1000 ? (t / 1000) + ' s' : t + ' ms'}</text>`;
+  }
+  lanes.forEach(l => s += `<text x="6" y="${laneY[l.tid] + 12}" style="font-weight:600;fill:var(--ink)">${esc(l.name)}</text>`);
+  const minW = 0.6;
+  tr.timeline.forEach(sl => {
+    const x = labelW + sl.s * pxPerMs, w = Math.max(sl.d * pxPerMs, minW), yy = laneY[sl.t] + sl.z * rowH;
+    if (yy === undefined || isNaN(yy)) return;
+    s += `<rect class="sl" data-n="${esc(sl.n)}" data-d="${sl.d}" data-s="${sl.s}" x="${x}" y="${yy}" width="${w}" height="${rowH - 2}" rx="2" fill="${catOf(sl.n)}" fill-opacity="${sl.d >= 100 && sl.z === 0 ? 1 : .78}"/>`;
+    if (w > 60) s += `<text x="${x + 3}" y="${yy + 11}" style="fill:#fff;pointer-events:none">${esc(sl.n.slice(0, Math.floor(w / 6.5)))}</text>`;
+  });
+  el.innerHTML = s + '</svg>';
+}
+
+function traceTables() {
+  const tr = run.tracedRun && run.tracedRun.trace;
+  if (!tr || !tr.available) return '';
+  const btr = base && base.tracedRun && base.tracedRun.trace && base.tracedRun.trace.available ? base.tracedRun.trace : null;
+  const bByName = {};
+  (btr ? btr.topSections : []).forEach(s => bByName[s.name] = s);
+  const maxBusy = Math.max(...tr.threads.map(t => t.busyMs), 1);
+  return `<div class="grid2" style="margin-top:12px">
+    <div class="card"><h3>Main thread-də uzun işlər (≥100 ms)</h3>
+      ${tr.longTasks.length ? '<table><tr><th>Bölmə</th><th class="num">Başlama</th><th class="num">Müddət</th></tr>' + tr.longTasks.map(t => `<tr><td class="mono">${esc(t.name)}</td><td class="num">${fmt(t.startMs)} ms</td><td class="num"><b>${fmt(t.ms)} ms</b></td></tr>`).join('') + '</table>' : '<div class="empty">Yoxdur (bindApplication xaric).</div>'}
+    </div>
+    <div class="card"><h3>Thread-lərin məşğulluğu</h3>
+      <table>${tr.threads.map(t => `<tr><td class="mono">${esc(t.name)} <span class="sub">#${t.tid}</span></td><td style="width:45%"><div class="bar" style="width:${t.busyMs / maxBusy * 100}%;${t.name === 'main' ? '' : 'background:var(--base)'}"></div></td><td class="num">${fmt(t.busyMs)} ms</td></tr>`).join('')}</table>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>Main thread-də ən ağır bölmələr</h3>
+    <table><tr><th>Bölmə</th><th class="num">Say</th><th class="num">Ən uzun</th><th class="num">Cəmi</th>${btr ? '<th class="num">Baseline ən uzun</th>' : ''}</tr>
+    ${tr.topSections.map(s => { const b = bByName[s.name]; const worse = b && s.maxMs - b.maxMs > 30 && s.maxMs > b.maxMs * 1.1;
+      return `<tr><td class="mono"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${catOf(s.name)};margin-right:6px"></i>${esc(s.name)}</td><td class="num">${s.count}</td><td class="num">${fmt(s.maxMs)} ms</td><td class="num">${fmt(s.totalMs)} ms</td>${btr ? `<td class="num">${b ? `<span class="chip ${worse ? 'worse' : 'same'}">${fmt(b.maxMs)} ms</span>` : '<span class="chip worse">yeni</span>'}</td>` : ''}</tr>`; }).join('')}
+    </table></div>`;
+}
+
+function logcatSection() {
+  const its = run.iterations;
+  const all = (key) => its.flatMap(it => ((it.logcat || {})[key] || []).map(e => ({...e, it: it.index})));
+  const strict = {};
+  its.forEach(it => ((it.logcat || {}).strictMode || []).forEach(g => {
+    const k = g.violation + '|' + g.where;
+    strict[k] = strict[k] || {...g, count: 0};
+    strict[k].count += g.count;
+  }));
+  const baseStrict = {};
+  (base ? base.iterations : []).forEach(it => ((it.logcat || {}).strictMode || []).forEach(g => baseStrict[g.violation + '|' + g.where] = true));
+  const groups = Object.values(strict).sort((a, b) => b.count - a.count);
+  const fatal = all('anrs').concat(all('crashes'));
+  const skipped = all('skippedFrames'), davey = all('davey'), cont = all('monitorContention'), looper = all('slowLooper');
+  let html = '';
+  if (fatal.length) html += `<div class="card" style="border-color:var(--fail)"><h3 style="color:var(--fail)">ANR / crash</h3>${fatal.map(f => `<pre>run ${f.it} · ${esc(f.time)}\n${esc(f.message || (f.lines || []).join('\n'))}</pre>`).join('')}</div>`;
+  html += `<div class="grid2" style="margin-top:12px">
+    <div class="card"><h3>StrictMode (${groups.reduce((a, g) => a + g.count, 0)})</h3>
+      ${groups.length ? groups.slice(0, 30).map(g => `<details><summary><span class="pill info">${g.count}×</span> <b>${esc(g.violation)}</b> ${base && !baseStrict[g.violation + '|' + g.where] ? '<span class="chip worse">yeni</span>' : ''}<div class="mono sub">${esc(g.where)}</div></summary><pre>${esc((g.stack || []).join('\n'))}</pre></details>`).join('') : '<div class="empty">Pozuntu yoxdur (və ya StrictMode bu build-də söndürülüb).</div>'}
+    </div>
+    <div class="card"><h3>Kadr və thread siqnalları</h3>
+      <table>
+        <tr><td>Choreographer "Skipped frames"</td><td class="num">${skipped.length} dəfə · max ${Math.max(0, ...skipped.map(s => s.frames))} kadr</td></tr>
+        <tr><td>Davey! (kadr &gt;700 ms)</td><td class="num">${davey.length} · max ${fmt(Math.max(0, ...davey.map(d => d.ms || 0)))} ms</td></tr>
+        <tr><td>Uzun monitor gözləməsi</td><td class="num">${cont.length}</td></tr>
+        <tr><td>Looper slow dispatch</td><td class="num">${looper.length}</td></tr>
+      </table>
+      ${cont.length ? `<details style="margin-top:8px"><summary>Monitor gözləmələri</summary>${cont.slice(0, 15).map(c => `<pre>run ${c.it} · tid ${c.tid}\n${esc(c.message)}</pre>`).join('')}</details>` : ''}
+      ${looper.length ? `<details style="margin-top:8px"><summary>Slow dispatch</summary><table>${looper.sort((a, b) => b.ms - a.ms).slice(0, 20).map(l => `<tr><td class="mono">${esc(l.handler)} · ${esc(l.callback)}</td><td class="num">${l.ms} ms</td></tr>`).join('')}</table></details>` : ''}
+    </div></div>`;
+  return html;
+}
+
+function memorySection() {
+  const parts = [['javaHeapKb', 'Java heap', '#2f6fde'], ['nativeHeapKb', 'Native heap', '#8e44ad'], ['codeKb', 'Code', '#e08a00'], ['graphicsKb', 'Graphics', '#2e9e5b'], ['privateOtherKb', 'Private other', '#00838f'], ['systemKb', 'System', '#8d99ab'], ['stackKb', 'Stack', '#c0c7d2']];
+  const med = (r, key) => { const v = (r ? r.iterations : []).map(it => (it.memory || {})[key]).filter(x => x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : 0; };
+  const rows = [['run', run]].concat(base ? [['baseline', base]] : []);
+  const maxTotal = Math.max(...rows.map(([_, r]) => parts.reduce((a, p) => a + med(r, p[0]), 0)), 1);
+  return '<div class="card">' + rows.map(([name, r]) => {
+    const total = parts.reduce((a, p) => a + med(r, p[0]), 0);
+    return `<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><b>${name}</b><span class="sub">${fmt(med(r, 'totalPssKb'), 'MB')} MB PSS</span></div>
+      <div style="display:flex;height:18px;border-radius:4px;overflow:hidden;width:${total / maxTotal * 100}%">${parts.map(p => `<div title="${p[1]}: ${fmt(med(r, p[0]), 'MB')} MB" style="width:${med(r, p[0]) / (total || 1) * 100}%;background:${p[2]}"></div>`).join('')}</div></div>`;
+  }).join('') + `<div class="legend">${parts.map(p => `<span><i style="background:${p[2]}"></i>${p[1]}</span>`).join('')}</div></div>`;
+}
+
+function screenshots() {
+  if (!DATA.images.length) return '<div class="empty">Ssenaridə screenshot addımı yoxdur.</div>';
+  const bmap = {};
+  DATA.baselineImages.forEach(i => bmap[i.name] = i);
+  return '<div class="shots">' + DATA.images.map(img => `<div><h3>${esc(img.name)}</h3>
+    <div class="shot-pair ${bmap[img.name] ? '' : 'single'}">
+      ${bmap[img.name] ? `<figure style="margin:0"><img src="${bmap[img.name].src}"><figcaption class="sub">baseline</figcaption></figure>` : ''}
+      <figure style="margin:0"><img src="${img.src}"><figcaption class="sub">run</figcaption></figure>
+    </div></div>`).join('') + '</div>';
+}
+
+function stepsSection() {
+  const errors = [];
+  (run.setup || []).forEach(st => st.error && errors.push({it: 'setup', ...st}));
+  run.iterations.forEach(it => (it.steps || []).forEach(st => st.error && errors.push({it: it.index, ...st})));
+  if (run.tracedRun) (run.tracedRun.steps || []).forEach(st => st.error && errors.push({it: 'trace', ...st}));
+  const first = run.iterations[0] || {steps: []};
+  return `${errors.length ? `<div class="card" style="border-color:var(--warn);margin-bottom:12px"><h3 style="color:var(--warn)">Uğursuz addımlar (${errors.length})</h3><table>${errors.map(e => `<tr><td>run ${esc(e.it)}</td><td class="mono">${esc(e.action)} ${esc(e.label)}</td><td class="mono">${esc(e.error)}</td></tr>`).join('')}</table></div>` : ''}
+    <div class="card"><h3>Ssenari addımları (ilk run)</h3><table><tr><th>#</th><th>Addım</th><th class="num">Müddət</th></tr>
+    ${first.steps.map((st, i) => `<tr><td>${i + 1}</td><td class="mono">${esc(st.action)} ${esc(st.label)}${st.launch ? ` → ${esc(st.launch.launchState || '')} ${st.launch.totalTime ?? ''} ms` : ''}</td><td class="num">${st.ms} ms</td></tr>`).join('')}</table></div>
+    <details style="margin-top:12px"><summary>Xam məlumat (JSON)</summary><pre>${esc(JSON.stringify({run: DATA.paths.run, baseline: DATA.paths.baseline, iterations: run.iterations.map(it => ({index: it.index, startup: it.startup, frames: Object.fromEntries(Object.entries(it.frames || {}).filter(([k]) => k !== 'histogram')), memory: it.memory}))}, null, 1))}</pre></details>`;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  app.appendChild($(header()));
+  app.appendChild($(metricsSection()));
+  app.appendChild($(`<h2>Launch və deeplink-lər</h2><div class="card">${launches()}</div>`));
+  app.appendChild($(`<h2>Main thread timeline</h2>
+    <div class="timeline-tools"><span class="sub">Miqyas:</span>${[0.15, 0.4, 1, 3].map((z, i) => `<button data-zoom="${z}" class="${i === 1 ? 'active' : ''}">${z} px/ms</button>`).join('')}</div>
+    <div class="legend">${CATS.map(c => `<span><i style="background:${c[2]}"></i>${c[3]}</span>`).join('')}<span><i style="background:var(--c-other)"></i>digər</span></div>
+    <h3>Run: ${esc(run.label)}</h3>${timelineBlock(run, 'tl-run')}
+    ${base ? `<h3 style="margin-top:16px">Baseline: ${esc(base.label)}</h3>${timelineBlock(base, 'tl-base')}` : ''}`));
+  app.appendChild($(traceTables()));
+  app.appendChild($(`<h2>Kadr vaxtlarının paylanması</h2><div class="card">${histogram()}</div>`));
+  app.appendChild($(`<h2>Logcat siqnalları</h2>${logcatSection()}`));
+  app.appendChild($(`<h2>Yaddaş (median)</h2>${memorySection()}`));
+  app.appendChild($(`<h2>Ekranlar</h2>${screenshots()}`));
+  app.appendChild($(`<h2>Addımlar</h2>${stepsSection()}`));
+
+  const draw = (z) => {
+    if (run.tracedRun && (run.tracedRun.trace || {}).available) drawTimeline(run, 'tl-run', z);
+    if (base && base.tracedRun && (base.tracedRun.trace || {}).available) drawTimeline(base, 'tl-base', z);
+  };
+  draw(0.4);
+  document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-zoom]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    draw(parseFloat(b.dataset.zoom));
+  }));
+  const tip = document.getElementById('tip');
+  document.addEventListener('mousemove', (e) => {
+    const t = e.target;
+    if (t.classList && t.classList.contains('sl')) {
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX + 12, innerWidth - 500) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+      tip.innerHTML = `<b>${esc(t.dataset.n)}</b><br>${t.dataset.d} ms · başlama ${t.dataset.s} ms`;
+    } else tip.style.display = 'none';
+  });
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "devcheck-app",
+  "version": "0.1.0",
+  "description": "DevCheck: describe a problem, get an analysis and a device test scenario, run it on an Android device and get a report.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "devcheck-app": "bin/devcheck-app.js"
+  },
+  "scripts": {
+    "start": "node bin/devcheck-app.js serve"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

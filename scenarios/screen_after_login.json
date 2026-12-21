@@ -1,0 +1,56 @@
+{
+  "name": "Login-dən sonra ekran (deeplink ilə)",
+  "description": "Bir dəfə login olursunuz, sonra hər ölçmədə eyni ekrana deeplink ilə keçir, scroll edir və geri qayıdır. Xarici format: https://example.com/app?deeplink=<type>&action=<action> (regression) — uri və addımları öz feature-ınıza uyğun dəyişin.",
+  "mode": "warm",
+  "iterations": 5,
+  "warmup": 1,
+  "trace": true,
+  "setup": [
+    {
+      "action": "launch",
+      "label": "launcher"
+    },
+    {
+      "action": "pause",
+      "message": "Cihazda login olun və ana ekrana çatın"
+    }
+  ],
+  "steps": [
+    {
+      "action": "deeplink",
+      "uri": "https://example.com/app?deeplink=catalog&action=item&id=123",
+      "label": "catalog item"
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "screenshot",
+      "name": "ekran"
+    },
+    {
+      "action": "scroll",
+      "direction": "down",
+      "repeat": 4
+    },
+    {
+      "action": "scroll",
+      "direction": "up",
+      "repeat": 4
+    },
+    {
+      "action": "back"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    }
+  ],
+  "budgets": {
+    "frames.jankyPct": {
+      "warn": 8,
+      "fail": 20
+    }
+  }
+}

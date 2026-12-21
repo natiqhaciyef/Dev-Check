@@ -1,0 +1,13 @@
+{
+  "name": "Soyuq açılış",
+  "description": "Prosesi öldürüb app-ı launcher-dən açır: Application.onCreate, initializer-lər, ilk ekran. Startup-a toxunan hər dəyişiklikdən sonra işlədin.",
+  "mode": "cold",
+  "iterations": 5,
+  "warmup": 1,
+  "trace": true,
+  "steps": [
+    { "action": "launch", "label": "launcher" },
+    { "action": "wait", "ms": 4000 },
+    { "action": "screenshot", "name": "ilk ekran" }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "Feature adı",
+  "description": "Nəyi yoxladığını bir cümlə ilə yazın.",
+  "mode": "warm",
+  "iterations": 5,
+  "warmup": 1,
+  "trace": true,
+  "setup": [
+    { "action": "launch" },
+    { "action": "pause", "message": "Login olun" }
+  ],
+  "steps": [
+    { "action": "tap_text", "text": "Kartlar", "timeout_ms": 10000 },
+    { "action": "wait_for", "text": "Kartlarım" },
+    { "action": "screenshot", "name": "kartlar" },
+    { "action": "swipe", "from": [0.9, 0.4], "to": [0.1, 0.4], "ms": 300, "repeat": 3 },
+    { "action": "tap", "at": [0.5, 0.92] },
+    { "action": "back" },
+    { "action": "wait", "ms": 1000 }
+  ],
+  "budgets": {
+    "startup.totalTime": { "warn": 800, "fail": 1500 },
+    "frames.p90": { "warn": 24, "fail": 40 }
+  }
+}

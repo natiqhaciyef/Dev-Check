@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevCheck</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#/new"><img src="icon.svg" alt=""><span>DevCheck</span></a>
+    <a class="btn primary block" href="#/new">+ Yeni problem</a>
+    <input id="search" class="search" type="search" placeholder="Axtar…">
+    <nav id="list" class="list"></nav>
+    <div class="side-foot">
+      <div id="device-status" class="device-status"></div>
+      <a href="#/settings" class="link">Ayarlar</a>
+    </div>
+  </aside>
+  <main id="main" class="main"></main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="md.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
