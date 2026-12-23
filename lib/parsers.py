@@ -154,6 +154,15 @@ _PLATFORM_FRAME = re.compile(
 )
 
 
+def _is_app_crash(crash, package, pids):
+    """Matches by process name: after a crash the app's pid is gone, or belongs to its restarted process."""
+    if crash["pid"] in pids:
+        return True
+    name = re.escape(package) + r"(?::\S+)?"  # also the app's own subprocesses, e.g. com.app:push
+    return any(re.match("Process: " + name + r"(?:,|$)", line) or re.search(">>> " + name + " <<<", line)
+               for line in crash["lines"])
+
+
 def parse_logcat(text, package, pids):
     """Pulls the load-related signals for the app out of a `logcat -v threadtime` dump."""
     pids = set(pids or [])
@@ -163,7 +172,7 @@ def parse_logcat(text, package, pids):
     anrs, crashes = [], []
 
     current_strict = None  # (tid, violation, frames)
-    current_crash = None
+    open_crashes = {}  # logging pid -> crash; other processes can log in between its lines
 
     def close_strict():
         nonlocal current_strict
@@ -191,9 +200,15 @@ def parse_logcat(text, package, pids):
 
         if current_strict and not (tag == "StrictMode" and tid == current_strict[0] and message.startswith("\tat ")):
             close_strict()
-        if current_crash and not (tag == "AndroidRuntime" and pid == current_crash["pid"]):
-            crashes.append(current_crash)
-            current_crash = None
+
+        # before the pid filter below: a crashed process is no longer in `pids`
+        if tag in ("AndroidRuntime", "DEBUG"):
+            if message.startswith("FATAL EXCEPTION") or (tag == "DEBUG" and re.search(r">>> .+ <<<", message)):
+                open_crashes[pid] = {"time": time, "pid": pid, "lines": [message]}
+                crashes.append(open_crashes[pid])
+            elif pid in open_crashes and len(open_crashes[pid]["lines"]) < 25:
+                open_crashes[pid]["lines"].append(message)
+            continue
 
         if tag == "ActivityTaskManager" and message.startswith("Displayed " + package):
             m = re.match(r"Displayed (\S+?)(?: for user \d+)?: (\+\S+)", message)
@@ -229,15 +244,8 @@ def parse_logcat(text, package, pids):
                 current_strict = (tid, m.group(1).split(".")[-1] if m else "Violation", [])
             elif current_strict and message.startswith("\tat "):
                 current_strict[2].append(message.strip())
-        elif tag == "AndroidRuntime":
-            if message.startswith("FATAL EXCEPTION"):
-                current_crash = {"time": time, "pid": pid, "lines": [message]}
-            elif current_crash is not None and len(current_crash["lines"]) < 25:
-                current_crash["lines"].append(message)
 
     close_strict()
-    if current_crash:
-        crashes.append(current_crash)
 
     return {
         "displayed": displayed,
@@ -248,5 +256,6 @@ def parse_logcat(text, package, pids):
         "slowLooper": slow_looper,
         "strictMode": sorted(strict_groups.values(), key=lambda g: -g["count"]),
         "anrs": anrs,
-        "crashes": [{"time": c["time"], "lines": c["lines"]} for c in crashes],
+        "crashes": [{"time": c["time"], "lines": c["lines"]} for c in crashes
+                    if _is_app_crash(c, package, pids)],
     }

@@ -153,7 +153,7 @@ function metricsSection() {
       <div class="card metric status-${m.status}">
         <div class="label">${esc(m.label)}</div>
         <div class="value">${fmt(m.median, m.unit)} <small>${esc(m.unit)}</small></div>
-        <div class="range">${m.values.length > 1 ? `median · aralıq ${fmt(m.min, m.unit)}–${fmt(m.max, m.unit)}` : 'tək ölçmə'}${m.budget ? ` · limit ${fmt(m.budget[0], m.unit)}/${fmt(m.budget[1], m.unit)}` : ''}</div>
+        <div class="range">${m.values.length > 1 ? `${m.aggregate === 'max' ? 'ən pis run' : 'median'} · aralıq ${fmt(m.min, m.unit)}–${fmt(m.max, m.unit)}` : 'tək ölçmə'}${m.budget ? ` · limit ${fmt(m.budget[0], m.unit)}/${fmt(m.budget[1], m.unit)}` : ''}</div>
         ${m.values.length > 1 || m.baseline ? dots(m) : ''}
         <div class="foot"><span class="pill ${m.status}">${STATUS_TEXT[m.status]}</span>${deltaChip(m)}</div>
       </div>`).join('') + '</div>';
@@ -281,7 +281,8 @@ function logcatSection() {
   const baseStrict = {};
   (base ? base.iterations : []).forEach(it => ((it.logcat || {}).strictMode || []).forEach(g => baseStrict[g.violation + '|' + g.where] = true));
   const groups = Object.values(strict).sort((a, b) => b.count - a.count);
-  const fatal = all('anrs').concat(all('crashes'));
+  const traced = (key) => (((run.tracedRun || {}).logcat || {})[key] || []).map(e => ({...e, it: 'trace'}));
+  const fatal = ['anrs', 'crashes'].flatMap(key => all(key).concat(traced(key)));
   const skipped = all('skippedFrames'), davey = all('davey'), cont = all('monitorContention'), looper = all('slowLooper');
   let html = '';
   if (fatal.length) html += `<div class="card" style="border-color:var(--fail)"><h3 style="color:var(--fail)">ANR / crash</h3>${fatal.map(f => `<pre>run ${f.it} · ${esc(f.time)}\n${esc(f.message || (f.lines || []).join('\n'))}</pre>`).join('')}</div>`;
@@ -330,6 +331,7 @@ function stepsSection() {
   (run.setup || []).forEach(st => st.error && errors.push({it: 'setup', ...st}));
   run.iterations.forEach(it => (it.steps || []).forEach(st => st.error && errors.push({it: it.index, ...st})));
   if (run.tracedRun) (run.tracedRun.steps || []).forEach(st => st.error && errors.push({it: 'trace', ...st}));
+  run.iterations.concat(run.tracedRun || []).forEach(it => it.error && errors.push({it: it.kind === 'trace' ? 'trace' : it.index, action: 'app', label: '', error: it.error}));
   const first = run.iterations[0] || {steps: []};
   return `${errors.length ? `<div class="card" style="border-color:var(--warn);margin-bottom:12px"><h3 style="color:var(--warn)">Uğursuz addımlar (${errors.length})</h3><table>${errors.map(e => `<tr><td>run ${esc(e.it)}</td><td class="mono">${esc(e.action)} ${esc(e.label)}</td><td class="mono">${esc(e.error)}</td></tr>`).join('')}</table></div>` : ''}
     <div class="card"><h3>Ssenari addımları (ilk run)</h3><table><tr><th>#</th><th>Addım</th><th class="num">Müddət</th></tr>

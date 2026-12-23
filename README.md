@@ -56,6 +56,9 @@ python3 devcheck.py report <run-dir> --baseline <run-dir>   # hesabatı yenidən
 | StrictMode (növ + bizim kod / SDK sətri üzrə qruplaşdırılır), Skipped frames, Davey!, monitor contention, ANR, crash | `logcat` | |
 
 Limitlər (`warn`/`fail`) default olaraq Android vitals-a yaxındır (məs. soyuq açılış 2 s / 5 s).
+ANR və crash median ilə yox, ən pis run ilə qiymətləndirilir: bir run-da belə crash olsa, nəticə FAIL-dir. Run-ın
+sonunda app prosesi yoxdursa, nəticə PASS ola bilməz.
+
 Baseline verilibsə, median 10%-dən çox (trace metrikalarında 25%) **və** səs-küy həddindən çox
 pisləşəndə kart "pisləşmə" kimi işarələnir.
 

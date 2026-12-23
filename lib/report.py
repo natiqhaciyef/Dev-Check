@@ -33,6 +33,9 @@ METRICS = [
     ("logcat.fatal", "ANR / crash", "", "runs", "fatal", (1, 1), 1),
 ]
 
+# Judged by the worst run, not the median: one crash in five runs is still a crash.
+WORST_RUN = {"logcat.fatal"}
+
 STARTUP_BUDGETS = {"COLD": (2000, 5000), "WARM": (1000, 2000), "HOT": (500, 1500)}
 
 GROUPS = [
@@ -68,13 +71,22 @@ def _special(iteration, kind):
     return None
 
 
+def _all_iterations(run):
+    """Measured runs plus the traced one."""
+    traced = run.get("tracedRun")
+    return run.get("iterations", []) + ([traced] if traced else [])
+
+
 def _values(run, source, path):
     if source == "trace":
         traced = run.get("tracedRun") or {}
         value = _dig(traced, path) if (traced.get("trace") or {}).get("available") else None
         return [value] if value is not None else []
     values = []
-    for iteration in run.get("iterations", []):
+    iterations = run.get("iterations", [])
+    if path == "fatal":
+        iterations = _all_iterations(run)
+    for iteration in iterations:
         value = _special(iteration, path) if isinstance(path, str) else _dig(iteration, path)
         if value is not None:
             values.append(value)
@@ -100,11 +112,13 @@ def summarize(run, baseline=None):
         override = budgets_override.get(key)
         if override:
             budget = (override.get("warn"), override.get("fail"))
-        median = statistics.median(values)
+        typical = max if key in WORST_RUN else statistics.median
+        median = typical(values)
         entry = {
             "key": key, "label": label, "unit": unit, "source": source,
             "values": values, "median": median, "min": min(values), "max": max(values),
             "budget": list(budget) if budget else None, "status": "info",
+            "aggregate": "max" if key in WORST_RUN else "median",
         }
         if key == "startup.totalTime" and state:
             entry["label"] = "{} ({})".format(label, state.lower())
@@ -115,7 +129,7 @@ def summarize(run, baseline=None):
         if baseline is not None:
             base_values = _values(baseline, source, path)
             if base_values:
-                base = statistics.median(base_values)
+                base = typical(base_values)
                 entry["baseline"] = {"values": base_values, "median": base}
                 delta = median - base
                 entry["delta"] = delta
@@ -130,10 +144,15 @@ def summarize(run, baseline=None):
     return metrics
 
 
-def verdict(metrics):
+def _process_gone(run):
+    """Runs that ended without the app process: a crash or a kill, so never a clean pass."""
+    return [i for i in _all_iterations(run) if i.get("error")]
+
+
+def verdict(metrics, run):
     if any(m["status"] == "fail" for m in metrics):
         return "fail"
-    if any(m["status"] == "warn" or m.get("regression") for m in metrics):
+    if any(m["status"] == "warn" or m.get("regression") for m in metrics) or _process_gone(run):
         return "warn"
     return "pass"
 
@@ -172,7 +191,7 @@ def build(run_path, baseline_path=None, out_path=None):
         "baseline": _slim(baseline) if baseline else None,
         "metrics": metrics,
         "groups": GROUPS,
-        "verdict": verdict(metrics),
+        "verdict": verdict(metrics, run),
         "images": _embed_images(run, os.path.dirname(os.path.abspath(run_path))),
         "baselineImages": _embed_images(baseline, os.path.dirname(os.path.abspath(baseline_path)))
         if baseline else [],
@@ -211,17 +230,19 @@ def compact_summary(run_path, baseline_path=None):
         for step in iteration.get("steps", []):
             if step.get("error"):
                 errors.append("{} {}: {}".format(step["action"], step.get("label", ""), step["error"]))
-    logcat = [(i.get("logcat") or {}) for i in run.get("iterations", [])]
+    for iteration in _process_gone(run):
+        errors.append("{} {}: {}".format(iteration.get("kind", "run"), iteration.get("index", ""), iteration["error"]))
+    logcat = [(i.get("logcat") or {}) for i in _all_iterations(run)]
     return {
         "label": run.get("label"),
         "baselineLabel": baseline.get("label") if baseline else None,
         "scenario": run.get("scenario", {}).get("name"),
         "device": run.get("device"),
         "app": run.get("app"),
-        "verdict": verdict(metrics),
+        "verdict": verdict(metrics, run),
         "metrics": [
             {k: m.get(k) for k in ("key", "label", "unit", "median", "min", "max", "budget", "status",
-                                   "delta", "deltaPct", "regression", "improvement")}
+                                   "delta", "deltaPct", "regression", "improvement", "aggregate")}
             for m in metrics
         ],
         "launches": launches[:40],
